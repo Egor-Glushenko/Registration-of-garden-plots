@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% load registry_labels %}
-{% block title %}Статистика — Садовый реестр{% endblock %}
+{% block title %}{{ page_title }} — Садовый реестр{% endblock %}
 {% block content %}
-<section class="page-intro"><p class="eyebrow">АНАЛИТИКА / 01</p><h1>Статистика реестра</h1><p>Сводные показатели по участкам, владельцам, аренде и задолженности.</p></section>
+<section class="page-intro"><p class="eyebrow">АНАЛИТИКА / 01</p><h1>{{ page_title }}</h1><p>{{ page_intro }}</p></section>
 <div class="row g-3 mb-5">{% with s=stats.summary %}
   <div class="col-6 col-lg-3"><article class="metric"><span>Участки</span><strong>{{ s.plot_count|default:0 }}</strong><small>в реестре</small></article></div>
   <div class="col-6 col-lg-3"><article class="metric"><span>Владельцы</span><strong>{{ s.owner_count|default:0 }}</strong><small>зарегистрировано</small></article></div>

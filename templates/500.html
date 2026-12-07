@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Ошибка сервера — Садовый реестр{% endblock %}
+{% block content %}
+<section class="empty-state text-center">
+  <p class="eyebrow">ОШИБКА 500</p>
+  <h1>Внутренняя ошибка сервера</h1>
+  <p>Что-то пошло не так на стороне реестра. Попробуйте обновить страницу позже — данные не потеряны.</p>
+  <a class="btn btn-primary" href="{% url 'home:index' %}">На главную</a>
+</section>
+{% endblock %}

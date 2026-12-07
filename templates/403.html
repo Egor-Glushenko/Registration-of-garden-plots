@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Доступ запрещён — Садовый реестр{% endblock %}
+{% block content %}
+<section class="empty-state text-center">
+  <p class="eyebrow">ОШИБКА 403</p>
+  <h1>Доступ запрещён</h1>
+  <p>У вашей учётной записи нет прав на это действие. Обратитесь к администратору реестра.</p>
+  <a class="btn btn-primary" href="{% url 'home:index' %}">На главную</a>
+</section>
+{% endblock %}

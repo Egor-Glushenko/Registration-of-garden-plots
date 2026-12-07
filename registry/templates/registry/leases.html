@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% load registry_labels %}
-{% block title %}Аренда участков — Садовый реестр{% endblock %}
+{% block title %}{{ page_title }} — Садовый реестр{% endblock %}
 {% block content %}
-<section class="page-intro"><p class="eyebrow">РЕЕСТР / 04</p><h1>Аренда участков</h1><p>Действующие и отменённые аренды: только активная запись блокирует участок.</p></section>
+<section class="page-intro"><p class="eyebrow">РЕЕСТР / 04</p><h1>{{ page_title }}</h1><p>{{ page_intro }}</p></section>
 {% url 'registry:leases' as reset_url %}
 {% include 'registry/includes/filter_form.html' with action=reset_url %}
 <div class="toolbar"><a class="btn btn-primary" href="{% url 'registry:lease_create' %}">Оформить аренду</a></div>

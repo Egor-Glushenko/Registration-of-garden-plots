@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Обзор — Садовый реестр{% endblock %}
+{% block title %}{{ page_title }} — Садовый реестр{% endblock %}
 {% block content %}
-<section class="page-intro"><p class="eyebrow">САДОВЫЙ РЕЕСТР / ОБЗОР</p><h1>Сводка</h1><p>Состояние участков, регистраций и платежей.</p></section>
+<section class="page-intro"><p class="eyebrow">САДОВЫЙ РЕЕСТР / ОБЗОР</p><h1>{{ page_title }}</h1><p>{{ page_intro }}</p></section>
 <section class="overview-section"><div class="section-heading"><div><p class="eyebrow">ТЕКУЩИЕ ПОКАЗАТЕЛИ</p><h2>Реестр</h2></div><a class="text-link" href="{% url 'registry:statistics' %}">Вся статистика <span>→</span></a></div>
   <div class="row g-0 metric-row">
     <div class="col-6 col-lg-3"><article class="metric"><span>Участки</span><strong>{{ stats.plot_count|default:0 }}</strong><small>в реестре</small></article></div>

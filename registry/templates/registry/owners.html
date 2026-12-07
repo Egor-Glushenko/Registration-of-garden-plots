@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Владельцы — Садовый реестр{% endblock %}
+{% block title %}{{ page_title }} — Садовый реестр{% endblock %}
 {% block content %}
-<section class="page-intro"><p class="eyebrow">РЕЕСТР / 02</p><h1>Владельцы</h1><p>Контактные сведения и обязательства по участкам.</p></section>
+<section class="page-intro"><p class="eyebrow">РЕЕСТР / 02</p><h1>{{ page_title }}</h1><p>{{ page_intro }}</p></section>
 {% url 'registry:owners' as reset_url %}
 {% include 'registry/includes/filter_form.html' with action=reset_url reset_url=reset_url %}
 <div class="toolbar"><a class="btn btn-primary" href="{% url 'registry:owner_create' %}">Добавить владельца</a></div>

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Платежи — Садовый реестр{% endblock %}
+{% block title %}{{ page_title }} — Садовый реестр{% endblock %}
 {% block content %}
-<section class="page-intro"><p class="eyebrow">РЕЕСТР / 03</p><h1>Платежи</h1><p>История поступлений с привязкой к владельцам.</p></section>
+<section class="page-intro"><p class="eyebrow">РЕЕСТР / 03</p><h1>{{ page_title }}</h1><p>{{ page_intro }}</p></section>
 {% url 'registry:payments' as reset_url %}
 {% include 'registry/includes/filter_form.html' with action=reset_url reset_url=reset_url %}
 <div class="toolbar"><a class="btn btn-primary" href="{% url 'registry:payment_create' %}">Добавить платёж</a></div>

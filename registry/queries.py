@@ -1,9 +1,8 @@
-"""ORM query layer of the registry (PR9).
+"""ORM query layer of the registry (PR9, extended in PR13).
 
-Every function returns model instances or plain dictionaries built by the ORM:
-the views no longer execute hand-written SQL. QuerySets use ``select_related``,
-``annotate``, ``aggregate`` and ``Paginator`` so that pages stay fast and the
-business rules live in one place.
+Every function returns model instances or plain dictionaries built by the ORM.
+The ``*_queryset`` helpers give unprepared QuerySets to class-based views, while
+the ``*_page`` helpers keep the paginator available for scripts and tests.
 """
 from decimal import Decimal
 
@@ -41,18 +40,23 @@ def _resolved(ordering, available, default):
     return available.get(ordering, available[default])
 
 
-def plot_page(status="", query="", ordering=DEFAULT_PLOT_ORDERING, owner=None,
-              area_min=None, page=1, per_page=PER_PAGE):
-    """Filtered, sorted and paginated plot list."""
+def plot_queryset(status="", query="", ordering=DEFAULT_PLOT_ORDERING, owner=None, area_min=None):
+    """Filtered and sorted plot list without pagination."""
     queryset = Plot.objects.with_owner().with_counters()
     queryset = queryset.of_status(status).search(query)
     if owner:
         queryset = queryset.filter(owner=owner)
     if area_min:
         queryset = queryset.filter(area_sqm__gte=area_min)
-    queryset = queryset.order_by(*_resolved(ordering, PLOT_ORDERINGS, DEFAULT_PLOT_ORDERING))
-    paginator = Paginator(queryset, per_page)
-    return paginator.get_page(page)
+    return queryset.order_by(*_resolved(ordering, PLOT_ORDERINGS, DEFAULT_PLOT_ORDERING))
+
+
+def plot_page(status="", query="", ordering=DEFAULT_PLOT_ORDERING, owner=None,
+              area_min=None, page=1, per_page=PER_PAGE):
+    """Paginated plot list kept for scripts and tests."""
+    queryset = plot_queryset(status=status, query=query, ordering=ordering,
+                             owner=owner, area_min=area_min)
+    return Paginator(queryset, per_page).get_page(page)
 
 
 def plot_get(slug):
@@ -69,16 +73,21 @@ def plots_for_owner(owner):
     return owner.plots.order_by("plot_number")
 
 
-def owner_page(query="", page=1, per_page=PER_PAGE):
+def owner_queryset(query=""):
     """Owners with aggregated plot count and debt."""
-    queryset = Owner.objects.with_totals().search(query).order_by("full_name")
-    return Paginator(queryset, per_page).get_page(page)
+    return Owner.objects.with_totals().search(query).order_by("full_name")
 
 
-def payment_page(query="", status="", ordering=DEFAULT_PAYMENT_ORDERING, date_from=None,
-                 date_to=None, page=1, per_page=PER_PAGE):
+def owner_page(query="", page=1, per_page=PER_PAGE):
+    return Paginator(owner_queryset(query=query), per_page).get_page(page)
+
+
+def payment_queryset(query="", status="", ordering=DEFAULT_PAYMENT_ORDERING,
+                     date_from=None, date_to=None, owner=None):
     """Payment history with the related owner joined in one query."""
     queryset = Payment.objects.with_owner()
+    if owner:
+        queryset = queryset.filter(owner=owner)
     if status:
         queryset = queryset.filter(status=status)
     if query:
@@ -89,13 +98,19 @@ def payment_page(query="", status="", ordering=DEFAULT_PAYMENT_ORDERING, date_fr
         queryset = queryset.filter(payment_date__gte=date_from)
     if date_to:
         queryset = queryset.filter(payment_date__lte=date_to)
-    queryset = queryset.order_by(*_resolved(ordering, PAYMENT_ORDERINGS, DEFAULT_PAYMENT_ORDERING))
+    return queryset.order_by(*_resolved(ordering, PAYMENT_ORDERINGS, DEFAULT_PAYMENT_ORDERING))
+
+
+def payment_page(query="", status="", ordering=DEFAULT_PAYMENT_ORDERING, date_from=None,
+                 date_to=None, page=1, per_page=PER_PAGE):
+    queryset = payment_queryset(query=query, status=status, ordering=ordering,
+                                date_from=date_from, date_to=date_to)
     return Paginator(queryset, per_page).get_page(page)
 
 
-def lease_page(plot=None, owner=None, status="", date_from=None, date_to=None,
-               ordering=DEFAULT_LEASE_ORDERING, page=1, per_page=PER_PAGE):
-    """Lease list with filters used by the lease page and the filter form."""
+def lease_queryset(plot=None, owner=None, status="", date_from=None, date_to=None,
+                   ordering=DEFAULT_LEASE_ORDERING):
+    """Lease list with the filters used by the lease page."""
     queryset = Lease.objects.with_related()
     if plot:
         queryset = queryset.filter(plot=plot)
@@ -107,7 +122,13 @@ def lease_page(plot=None, owner=None, status="", date_from=None, date_to=None,
         queryset = queryset.filter(end_date__gte=date_from)
     if date_to:
         queryset = queryset.filter(start_date__lte=date_to)
-    queryset = queryset.order_by(*_resolved(ordering, LEASE_ORDERINGS, DEFAULT_LEASE_ORDERING))
+    return queryset.order_by(*_resolved(ordering, LEASE_ORDERINGS, DEFAULT_LEASE_ORDERING))
+
+
+def lease_page(plot=None, owner=None, status="", date_from=None, date_to=None,
+               ordering=DEFAULT_LEASE_ORDERING, page=1, per_page=PER_PAGE):
+    queryset = lease_queryset(plot=plot, owner=owner, status=status, date_from=date_from,
+                              date_to=date_to, ordering=ordering)
     return Paginator(queryset, per_page).get_page(page)
 
 

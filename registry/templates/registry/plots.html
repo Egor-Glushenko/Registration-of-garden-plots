@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% load registry_labels %}
-{% block title %}Участки — Садовый реестр{% endblock %}
+{% block title %}{{ page_title }} — Садовый реестр{% endblock %}
 {% block content %}
-<section class="page-intro"><p class="eyebrow">РЕЕСТР / 01</p><h1>Садовые участки</h1><p>Площадь, статус, владелец и финансовая дисциплина.</p></section>
+<section class="page-intro"><p class="eyebrow">РЕЕСТР / 01</p><h1>{{ page_title }}</h1><p>{{ page_intro }}</p></section>
 {% url 'registry:plots' as reset_url %}
 {% include 'registry/includes/filter_form.html' with action=reset_url reset_url=reset_url %}
 <div class="toolbar">
