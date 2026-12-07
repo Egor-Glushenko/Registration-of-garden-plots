@@ -7,7 +7,7 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Cm, Pt, RGBColor
+from docx.shared import Cm, Pt
 
 ROOT = pathlib.Path(r"C:\Users\samsu\Desktop\Registration-of-garden-plots-main")
 TEMPLATE = pathlib.Path(r"C:\Users\samsu\Downloads\Template_Тит_лист (1).docx")

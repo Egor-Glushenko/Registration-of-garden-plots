@@ -1,9 +1,6 @@
 """Report of the practical work 13 (class-based views and pagination)."""
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Cm
-
 from report_kit import (
-    appendix, bullets, code, fill_title_page, figure, heading, new_report,
+    appendix, code, fill_title_page, figure, heading, new_report,
     paragraph, reset_figures, save_report, subheading, table,
 )
 
@@ -42,8 +39,7 @@ def build():
         ["Главная", "TemplateView", "get_context_data() добавляет счётчики реестра"],
         ["Участки", "ListView", "filter_form_class, paginate_by = 10, get_queryset(), "
                                 "get_context_data()"],
-        ["Карточка участка", "DetailView", "выборка по slug, get_context_data() добавляет "
-                                          "аренды и платежи"],
+        ["Карточка участка", "DetailView", "выборка по slug, дополнительный контекст"],
         ["Владельцы, платежи", "ListView", "своя форма фильтра, пагинация, get_queryset()"],
         ["Аренда участков", "ListView", "фильтры и пагинация, ограничение своими записями"],
         ["Создание и редактирование", "CreateView, UpdateView", "form_valid() с сообщением и "

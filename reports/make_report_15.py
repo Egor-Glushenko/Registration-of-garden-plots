@@ -2,7 +2,7 @@
 import pathlib
 
 from report_kit import (
-    appendix, bullets, code, fill_title_page, figure, heading, new_report,
+    appendix, code, fill_title_page, figure, heading, new_report,
     paragraph, reset_figures, save_report, subheading, table,
 )
 
