@@ -127,6 +127,16 @@ LOGIN_REDIRECT_URL = "home:index"
 LOGOUT_REDIRECT_URL = "home:index"
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3
 
+# Password policy: found by the registration test in PR15 — the default list of
+# validators is empty, so a password like "123" was accepted before.
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+     "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
 # E-mail: in development the letters are written to the sent_emails/ folder.
 EMAIL_BACKEND = os.getenv(
     "DJANGO_EMAIL_BACKEND",
