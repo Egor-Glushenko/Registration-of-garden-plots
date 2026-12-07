@@ -29,7 +29,6 @@ DEFAULT_PAYMENT_ORDERING = "date"
 LEASE_ORDERINGS = {
     "start": ("-start_date", "-id"),
     "plot": ("plot__plot_number",),
-    "owner": ("owner__full_name",),
 }
 DEFAULT_LEASE_ORDERING = "start"
 

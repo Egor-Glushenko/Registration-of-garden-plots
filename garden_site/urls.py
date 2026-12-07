@@ -5,6 +5,7 @@ from django.urls import include, path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("accounts/", include("accounts.urls")),
     path("", include("home.urls")),
     path("registry/", include("registry.urls")),
 ]
@@ -17,4 +18,6 @@ if settings.DEBUG:
 if settings.DEBUG and "debug_toolbar" in settings.INSTALLED_APPS:
     urlpatterns.append(path("__debug__/", include("debug_toolbar.urls")))
 
+handler403 = "home.views.permission_denied"
 handler404 = "home.views.not_found"
+handler500 = "home.views.server_error"

@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} — Садовый реестр{% endblock %}
+{% block content %}
+<section class="page-intro"><p class="eyebrow">УЧЁТНАЯ ЗАПИСЬ</p><h1>{{ page_title }}</h1><p>{{ page_intro }}</p></section>
+<form class="form-card" method="post" novalidate>
+  {% csrf_token %}
+  {% include 'registry/includes/form_fields.html' %}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Войти</button>
+    <a class="btn-outline" href="{% url 'accounts:register' %}">Регистрация</a>
+  </div>
+</form>
+<p class="table-note"><a class="text-link" href="{% url 'accounts:password_reset' %}">Забыли пароль?</a></p>
+{% endblock %}

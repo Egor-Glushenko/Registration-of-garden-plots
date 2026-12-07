@@ -1,9 +1,9 @@
-"""Class-based views of the registry (PR13).
+"""Class-based views of the registry (PR13, PR14).
 
 The pages are built on ``TemplateView``, ``ListView``, ``DetailView``,
 ``CreateView`` and ``UpdateView``; the repeated parts (titles, pagination,
-filter form) live in ``DataMixin``. The business rules stay in models, forms and
-services, so switching from functions to classes did not change the behaviour.
+filter form) live in ``DataMixin``. Access rules of PR14: registry data is
+edited by staff only, leases belong to the owner profile of the user.
 """
 from django.contrib import messages
 from django.db import transaction
@@ -30,7 +30,7 @@ from .forms import (
     PlotFilterForm,
     PlotForm,
 )
-from .mixins import DataMixin, FormPageMixin
+from .mixins import DataMixin, FormPageMixin, OwnerScopeMixin, StaffRequiredMixin
 from .models import Lease, Owner, Payment, Plot
 
 
@@ -92,7 +92,7 @@ class PlotLegacyRedirectView(RedirectView):
         return plot.get_absolute_url()
 
 
-class PlotCreateView(FormPageMixin, CreateView):
+class PlotCreateView(StaffRequiredMixin, FormPageMixin, CreateView):
     """Create a plot through PlotForm."""
 
     model = Plot
@@ -109,7 +109,7 @@ class PlotCreateView(FormPageMixin, CreateView):
         return response
 
 
-class PlotUpdateView(FormPageMixin, UpdateView):
+class PlotUpdateView(StaffRequiredMixin, FormPageMixin, UpdateView):
     """Edit a plot; the image can be replaced or kept."""
 
     model = Plot
@@ -150,7 +150,7 @@ class OwnerListView(DataMixin, ListView):
         return queries.owner_queryset(query=self.filter_value("q", ""))
 
 
-class OwnerCreateView(FormPageMixin, CreateView):
+class OwnerCreateView(StaffRequiredMixin, FormPageMixin, CreateView):
     model = Owner
     form_class = OwnerForm
     template_name = "registry/form_page.html"
@@ -166,7 +166,7 @@ class OwnerCreateView(FormPageMixin, CreateView):
         return response
 
 
-class OwnerUpdateView(FormPageMixin, UpdateView):
+class OwnerUpdateView(StaffRequiredMixin, FormPageMixin, UpdateView):
     model = Owner
     form_class = OwnerForm
     template_name = "registry/form_page.html"
@@ -208,7 +208,7 @@ class PaymentListView(DataMixin, ListView):
         )
 
 
-class PaymentCreateView(FormPageMixin, CreateView):
+class PaymentCreateView(StaffRequiredMixin, FormPageMixin, CreateView):
     model = Payment
     form_class = PaymentForm
     template_name = "registry/form_page.html"
@@ -224,28 +224,38 @@ class PaymentCreateView(FormPageMixin, CreateView):
         return response
 
 
-class LeaseListView(DataMixin, ListView):
-    """Lease register: active leases block a plot, cancelled ones do not."""
+class LeaseListView(OwnerScopeMixin, DataMixin, ListView):
+    """Lease register: active leases block a plot, cancelled ones do not.
+
+    A regular user sees only own leases; staff sees every record.
+    """
 
     model = Lease
     template_name = "registry/leases.html"
     context_object_name = "leases"
     filter_form_class = LeaseFilterForm
     page_title = "Аренда участков"
-    page_intro = "Действующие и отменённые аренды: только активная запись блокирует участок."
+    page_intro = "Ваши аренды: только активная запись блокирует участок."
 
     def get_queryset(self):
-        return queries.lease_queryset(
+        queryset = queries.lease_queryset(
             plot=self.filter_value("plot"),
-            owner=self.filter_value("owner"),
             status=self.filter_value("status", ""),
             date_from=self.filter_value("date_from"),
             date_to=self.filter_value("date_to"),
             ordering=self.filter_value("ordering", queries.DEFAULT_LEASE_ORDERING),
         )
+        return self.scoped(queryset)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_staff_view"] = self.request.user.is_staff
+        return context
 
 
-class LeaseDetailView(DataMixin, DetailView):
+class LeaseDetailView(OwnerScopeMixin, DataMixin, DetailView):
+    """Lease card; a foreign record is hidden behind 404."""
+
     model = Lease
     template_name = "registry/lease_detail.html"
     context_object_name = "lease"
@@ -253,7 +263,7 @@ class LeaseDetailView(DataMixin, DetailView):
     page_intro = "Период, арендатор и состояние записи."
 
     def get_queryset(self):
-        return Lease.objects.with_related()
+        return self.scoped(Lease.objects.with_related())
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -261,8 +271,8 @@ class LeaseDetailView(DataMixin, DetailView):
         return context
 
 
-class LeaseCreateView(FormPageMixin, CreateView):
-    """Register a lease; the plot status is synchronised by the service."""
+class LeaseCreateView(OwnerScopeMixin, FormPageMixin, CreateView):
+    """Register a lease; the tenant is the owner profile of the current user."""
 
     model = Lease
     form_class = LeaseForm
@@ -283,6 +293,7 @@ class LeaseCreateView(FormPageMixin, CreateView):
         return reverse("registry:lease_detail", kwargs={"pk": self.object.pk})
 
     def form_valid(self, form):
+        form.instance.owner = services.get_or_create_owner(self.request.user)
         with transaction.atomic():
             self.object = services.save_lease(form.save())
         messages.success(
@@ -293,8 +304,8 @@ class LeaseCreateView(FormPageMixin, CreateView):
         return redirect(self.get_success_url())
 
 
-class LeaseUpdateView(FormPageMixin, UpdateView):
-    """Edit a lease; the edited record is excluded from the availability check."""
+class LeaseUpdateView(OwnerScopeMixin, FormPageMixin, UpdateView):
+    """Edit own lease; the edited record is excluded from the availability check."""
 
     model = Lease
     form_class = LeaseForm
@@ -303,7 +314,7 @@ class LeaseUpdateView(FormPageMixin, UpdateView):
     submit_label = "Сохранить изменения"
 
     def get_queryset(self):
-        return Lease.objects.with_related()
+        return self.scoped(Lease.objects.with_related())
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -326,13 +337,15 @@ class LeaseUpdateView(FormPageMixin, UpdateView):
         return redirect(self.get_success_url())
 
 
-class LeaseCancelView(DataMixin, View):
-    """Cancel a lease with POST only; a GET request receives 405."""
+class LeaseCancelView(OwnerScopeMixin, DataMixin, View):
+    """Cancel own lease with POST only; a GET request receives 405."""
 
     http_method_names = ["post"]
 
     def post(self, request, *args, **kwargs):
-        lease = get_object_or_404(Lease.objects.with_related(), pk=kwargs["pk"])
+        lease = get_object_or_404(
+            self.scoped(Lease.objects.with_related()), pk=kwargs["pk"]
+        )
         services.cancel_lease(lease)
         messages.warning(
             request,
@@ -342,7 +355,7 @@ class LeaseCancelView(DataMixin, View):
         return redirect("registry:leases")
 
 
-class PaymentCancelView(DataMixin, View):
+class PaymentCancelView(StaffRequiredMixin, View):
     """Cancel a payment with POST only; the record stays in the history."""
 
     http_method_names = ["post"]

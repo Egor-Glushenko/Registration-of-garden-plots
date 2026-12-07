@@ -1,11 +1,13 @@
-"""Domain operations of the registry (PR11).
+"""Domain operations of the registry (PR11, extended in PR14).
 
 The functions keep the plot state in sync with the lease register: an active
 lease marks the plot as leased, and the cancellation releases it again.
+``get_or_create_owner`` and ``sync_owner_profile`` connect the user account with
+the owner profile of the registry.
 """
 from django.db import transaction
 
-from .models import LeaseStatus, PlotStatus
+from .models import LeaseStatus, Owner, PlotStatus
 
 
 @transaction.atomic
@@ -51,3 +53,36 @@ def sync_plot_status(plot):
         plot.status = PlotStatus.OCCUPIED if plot.owner_id else PlotStatus.FREE
         plot.save(update_fields=["status", "updated_at"])
     return plot
+
+
+@transaction.atomic
+def get_or_create_owner(user):
+    """Owner profile of the user; created on registration or first lease."""
+    owner = user.get_owner()
+    if owner is not None:
+        return owner
+    full_name = (
+        user.display_name.strip()
+        or user.get_full_name().strip()
+        or user.username
+    )
+    return Owner.objects.create(
+        user=user,
+        full_name=full_name,
+        phone=user.phone or "—",
+        email=user.email or "",
+    )
+
+
+@transaction.atomic
+def sync_owner_profile(user):
+    """Copy the edited profile fields into the owner record."""
+    owner = user.get_owner()
+    if owner is None:
+        return None
+    owner.full_name = user.display_name or owner.full_name
+    owner.email = user.email or owner.email
+    if user.phone:
+        owner.phone = user.phone
+    owner.save(update_fields=["full_name", "email", "phone", "updated_at"])
+    return owner

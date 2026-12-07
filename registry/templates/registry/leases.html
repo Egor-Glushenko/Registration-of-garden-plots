@@ -4,7 +4,11 @@
 <section class="page-intro"><p class="eyebrow">РЕЕСТР / 04</p><h1>{{ page_title }}</h1><p>{{ page_intro }}</p></section>
 {% url 'registry:leases' as reset_url %}
 {% include 'registry/includes/filter_form.html' with action=reset_url %}
-<div class="toolbar"><a class="btn btn-primary" href="{% url 'registry:lease_create' %}">Оформить аренду</a></div>
+<div class="toolbar">
+  <a class="btn btn-primary" href="{% url 'registry:lease_create' %}">Оформить аренду</a>
+  {% if is_staff_view %}<span class="table-note">Режим сотрудника: показаны аренды всех владельцев</span>
+  {% else %}<span class="table-note">Показаны только ваши аренды</span>{% endif %}
+</div>
 <div class="table-wrap"><table class="table registry-table">
 <thead><tr><th>Участок</th><th>Арендатор</th><th>Начало</th><th>Окончание</th><th>Статус</th><th class="text-end">Плата</th><th class="text-end">Дней</th><th></th></tr></thead>
 <tbody>{% for lease in leases %}<tr>
@@ -16,7 +20,7 @@
   <td class="text-end">{{ lease.rent_amount|floatformat:0 }} ₽</td>
   <td class="text-end">{{ lease.duration_days }}</td>
   <td><a class="arrow-link" href="{% url 'registry:lease_detail' lease.pk %}" aria-label="Открыть аренду">↗</a></td>
-</tr>{% empty %}<tr><td colspan="8"><div class="table-empty">Арендных записей по заданным условиям нет.</div></td></tr>{% endfor %}</tbody>
+</tr>{% empty %}<tr><td colspan="8"><div class="table-empty">Арендных записей нет. Выберите свободный участок и оформите аренду.</div></td></tr>{% endfor %}</tbody>
 </table></div>
 {% include 'includes/pagination.html' %}
 {% endblock %}

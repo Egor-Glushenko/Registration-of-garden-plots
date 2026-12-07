@@ -132,19 +132,17 @@ class PaymentFilterForm(BootstrapFormMixin, forms.Form):
 
 
 class LeaseFilterForm(BootstrapFormMixin, forms.Form):
-    """GET filter of the lease page (plot, owner, state and period)."""
+    """GET filter of the lease page (plot, state, period and sorting).
+
+    The tenant filter is gone since PR14: a user sees only own leases and staff
+    manages them in the admin panel.
+    """
 
     plot = forms.ModelChoiceField(
         label="Участок",
         required=False,
         queryset=Plot.objects.order_by("plot_number"),
         empty_label="Все участки",
-    )
-    owner = forms.ModelChoiceField(
-        label="Арендатор",
-        required=False,
-        queryset=Owner.objects.order_by("full_name"),
-        empty_label="Все арендаторы",
     )
     status = forms.ChoiceField(
         label="Статус",
@@ -154,7 +152,7 @@ class LeaseFilterForm(BootstrapFormMixin, forms.Form):
     ordering = forms.ChoiceField(
         label="Сортировка",
         required=False,
-        choices=(("start", "По дате начала"), ("plot", "По участку"), ("owner", "По арендатору")),
+        choices=(("start", "По дате начала"), ("plot", "По участку")),
     )
     date_from = forms.DateField(
         label="Период с",
@@ -302,14 +300,17 @@ class PaymentForm(BootstrapFormMixin, forms.ModelForm):
 
 
 class LeaseForm(BootstrapFormMixin, forms.ModelForm):
-    """Create or edit a lease with availability and period checks."""
+    """Create or edit a lease with availability and period checks.
+
+    The tenant is not a form field: since PR14 it is set by the view from the
+    authenticated user (``request.user.owner_profile``).
+    """
 
     class Meta:
         model = Lease
-        fields = ("plot", "owner", "start_date", "end_date", "rent_amount", "note")
+        fields = ("plot", "start_date", "end_date", "rent_amount", "note")
         labels = {
             "plot": "Участок",
-            "owner": "Арендатор",
             "start_date": "Дата начала",
             "end_date": "Дата окончания",
             "rent_amount": "Арендная плата, ₽",

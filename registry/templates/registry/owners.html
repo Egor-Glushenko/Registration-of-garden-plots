@@ -4,7 +4,7 @@
 <section class="page-intro"><p class="eyebrow">РЕЕСТР / 02</p><h1>{{ page_title }}</h1><p>{{ page_intro }}</p></section>
 {% url 'registry:owners' as reset_url %}
 {% include 'registry/includes/filter_form.html' with action=reset_url reset_url=reset_url %}
-<div class="toolbar"><a class="btn btn-primary" href="{% url 'registry:owner_create' %}">Добавить владельца</a></div>
+<div class="toolbar">{% if user.is_staff %}<a class="btn btn-primary" href="{% url 'registry:owner_create' %}">Добавить владельца</a>{% endif %}</div>
 <div class="table-wrap"><table class="table registry-table">
 <thead><tr><th>ФИО</th><th>Телефон</th><th>Электронная почта</th><th>Участков</th><th class="text-end">Оплачено</th><th class="text-end">Задолженность</th><th></th></tr></thead>
 <tbody>{% for owner in owners %}<tr>

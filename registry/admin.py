@@ -20,15 +20,17 @@ admin.site.index_title = "Управление данными реестра"
 class OwnerAdmin(admin.ModelAdmin):
     """Owner list with aggregated figures and inline related records."""
 
-    list_display = ("full_name", "phone", "email", "plots_total", "debt_total", "created_at")
+    list_display = ("full_name", "phone", "email", "user", "plots_total", "debt_total", "created_at")
     list_filter = ("created_at", "plots__status")
-    search_fields = ("full_name", "phone", "email")
+    search_fields = ("full_name", "phone", "email", "user__username")
+    autocomplete_fields = ("user",)
     ordering = ("full_name",)
     list_per_page = 20
     date_hierarchy = "created_at"
     readonly_fields = ("created_at", "updated_at")
     fieldsets = (
         ("Контакты", {"fields": ("full_name", "phone", "email")}),
+        ("Учётная запись", {"fields": ("user",)}),
         ("Служебная информация", {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
     )
     inlines = []
@@ -131,6 +133,13 @@ class PlotAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(leases_amount=Count("leases"))
 
+    def get_actions(self, request):
+        """The «release» action requires the custom permission (PR14)."""
+        actions = super().get_actions(request)
+        if not request.user.has_perm("registry.can_release_plot"):
+            actions.pop("mark_as_free", None)
+        return actions
+
     @admin.display(description="Статус", ordering="status")
     def status_badge(self, obj):
         colors = {
@@ -165,6 +174,15 @@ class PlotAdmin(admin.ModelAdmin):
 
     @admin.action(description="Отметить выбранные участки свободными")
     def mark_as_free(self, request, queryset):
+        # Second line of defence: the action is hidden without the permission,
+        # but a direct POST must be rejected as well (PR14).
+        if not request.user.has_perm("registry.can_release_plot"):
+            self.message_user(
+                request,
+                "Недостаточно прав: требуется разрешение «Может освобождать участки».",
+                messages.ERROR,
+            )
+            return
         updated = queryset.update(status=PlotStatus.FREE, owner=None)
         self.message_user(request, f"Освобождено участков: {updated}.", messages.SUCCESS)
 

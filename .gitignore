@@ -11,6 +11,7 @@ env/
 !.env.example
 *.log
 media/
+sent_emails/
 .pytest_cache/
 .flake8
 .coverage

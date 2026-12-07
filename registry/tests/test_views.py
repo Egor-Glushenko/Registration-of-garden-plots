@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from registry.models import LeaseStatus, PaymentStatus, PlotStatus
-from registry.tests.factories import make_lease, make_owner, make_payment, make_plot
+from registry.tests.factories import make_lease, make_owner, make_payment, make_plot, make_user
 
 
 class PlotViewTests(TestCase):
@@ -83,10 +83,12 @@ class OwnerAndPaymentViewTests(TestCase):
 
 class LeaseViewTests(TestCase):
     def setUp(self):
-        self.owner = make_owner()
+        self.user = make_user(username="viewer")
+        self.owner = self.user.get_owner()
         self.plot = make_plot()
         today = timezone.localdate()
         self.lease = make_lease(self.plot, self.owner, start=today, end=today + timedelta(days=7))
+        self.client.force_login(self.user)
 
     def test_lease_list_page(self):
         response = self.client.get(reverse("registry:leases"))

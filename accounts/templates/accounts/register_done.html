@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} — Садовый реестр{% endblock %}
+{% block content %}
+<section class="page-intro"><p class="eyebrow">УЧЁТНАЯ ЗАПИСЬ</p><h1>{{ page_title }}</h1><p>{{ page_intro }}</p></section>
+<section class="form-card">
+  <h2>Что дальше</h2>
+  <p>Учётная запись создана. Теперь можно войти и оформить аренду свободного участка: заявка появится в разделе «Аренда», а участок перейдёт в статус «Аренда». Карточка владельца создана автоматически — её данные можно изменить в профиле.</p>
+  <div class="form-actions">
+    <a class="btn btn-primary" href="{% url 'accounts:login' %}">Войти</a>
+    <a class="btn-outline" href="{% url 'registry:plots' %}">Смотреть участки</a>
+  </div>
+</section>
+{% endblock %}

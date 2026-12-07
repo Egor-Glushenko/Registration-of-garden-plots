@@ -1,4 +1,4 @@
-"""CRUD view tests for the Django Forms of the registry (PR11)."""
+"""CRUD view tests for the forms and access rules (PR11, PR14)."""
 import shutil
 import tempfile
 from datetime import timedelta
@@ -9,23 +9,41 @@ from django.urls import reverse
 from django.utils import timezone
 
 from registry.models import LeaseStatus, PaymentStatus, PlotStatus
-from registry.tests.factories import make_lease, make_owner, make_payment, make_plot
+from registry.tests.factories import (
+    PASSWORD,
+    make_lease,
+    make_owner,
+    make_payment,
+    make_plot,
+    make_staff,
+    make_user,
+)
 from registry.tests.test_forms import PNG_BYTES
 
 MEDIA_ROOT = tempfile.mkdtemp(prefix="registry-media-")
 
 
+class StaffOnlyMixin:
+    """Log in as a staff user before the registry write operations."""
+
+    def setUp(self):
+        self.staff = make_staff()
+        self.guest = make_user(username="guest", with_owner=False)
+        self.client.force_login(self.staff)
+
+
 @override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class PlotCrudTests(TestCase):
+class PlotCrudTests(StaffOnlyMixin, TestCase):
     @classmethod
     def tearDownClass(cls):
         super().tearDownClass()
         shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
 
     def setUp(self):
+        super().setUp()
         self.owner = make_owner()
 
-    def test_create_page_is_available(self):
+    def test_staff_can_open_the_create_page(self):
         response = self.client.get(reverse("registry:plot_create"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Новый участок")
@@ -75,8 +93,19 @@ class PlotCrudTests(TestCase):
     def test_edit_missing_plot_returns_404(self):
         self.assertEqual(self.client.get("/registry/plots/unknown/edit/").status_code, 404)
 
+    def test_anonymous_is_redirected_to_login(self):
+        self.client.logout()
+        response = self.client.get(reverse("registry:plot_create"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response["Location"])
 
-class OwnerCrudTests(TestCase):
+    def test_regular_user_gets_403(self):
+        self.client.force_login(self.guest)
+        response = self.client.get(reverse("registry:plot_create"))
+        self.assertEqual(response.status_code, 403)
+
+
+class OwnerCrudTests(StaffOnlyMixin, TestCase):
     def test_create_owner(self):
         response = self.client.post(reverse("registry:owner_create"), {
             "full_name": "Новиков Пётр Ильич",
@@ -108,8 +137,9 @@ class OwnerCrudTests(TestCase):
         self.assertEqual(owner.full_name, "Новое Имя")
 
 
-class PaymentCrudTests(TestCase):
+class PaymentCrudTests(StaffOnlyMixin, TestCase):
     def setUp(self):
+        super().setUp()
         self.owner = make_owner()
 
     def test_create_payment(self):
@@ -152,14 +182,17 @@ class PaymentCrudTests(TestCase):
 
 
 class LeaseCrudTests(TestCase):
+    """Lease operations of a regular user: own records only (PR14)."""
+
     def setUp(self):
-        self.owner = make_owner()
+        self.user = make_user(username="tenant")
+        self.owner = self.user.get_owner()
         self.plot = make_plot(plot_number="90")
+        self.client.force_login(self.user)
 
     def _payload(self, **overrides):
         data = {
             "plot": self.plot.pk,
-            "owner": self.owner.pk,
             "start_date": timezone.localdate() + timedelta(days=1),
             "end_date": timezone.localdate() + timedelta(days=30),
             "rent_amount": "4000",
@@ -174,6 +207,12 @@ class LeaseCrudTests(TestCase):
         self.plot.refresh_from_db()
         self.assertEqual(self.plot.status, PlotStatus.LEASED)
         self.assertEqual(self.plot.owner, self.owner)
+
+    def test_owner_is_set_from_the_logged_in_user(self):
+        self.client.post(reverse("registry:lease_create"), self._payload())
+        lease = self.plot.leases.get()
+        self.assertEqual(lease.owner, self.owner)
+        self.assertEqual(lease.owner.user, self.user)
 
     def test_conflicting_lease_shows_common_error(self):
         make_lease(self.plot, self.owner,
@@ -220,6 +259,12 @@ class LeaseCrudTests(TestCase):
     def test_missing_lease_returns_404(self):
         self.assertEqual(self.client.get("/registry/leases/999/edit/").status_code, 404)
 
+    def test_anonymous_lease_page_redirects_to_login(self):
+        self.client.logout()
+        response = self.client.get(reverse("registry:leases"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response["Location"])
+
 
 class FilterViewTests(TestCase):
     def setUp(self):
@@ -252,3 +297,68 @@ class FilterViewTests(TestCase):
         response = self.client.get("/registry/plots/00-unknown/")
         self.assertEqual(response.status_code, 404)
         self.assertTemplateUsed(response, "404.html")
+
+    def test_staff_does_not_need_owner_profile(self):
+        staff = make_staff()
+        self.client.force_login(staff)
+        response = self.client.get(reverse("registry:leases"))
+        self.assertEqual(response.status_code, 200)
+
+
+class LeaseAccessTests(TestCase):
+    """Two accounts: each sees and edits only own leases (PR14)."""
+
+    def setUp(self):
+        self.alice = make_user(username="alice")
+        self.bob = make_user(username="bob")
+        self.plot = make_plot(plot_number="91")
+        self.lease = make_lease(self.plot, self.alice.get_owner(),
+                                start=timezone.localdate() + timedelta(days=1),
+                                end=timezone.localdate() + timedelta(days=10))
+
+    def test_list_shows_only_own_leases(self):
+        make_lease(make_plot(plot_number="92"), self.bob.get_owner(),
+                   start=timezone.localdate() + timedelta(days=1),
+                   end=timezone.localdate() + timedelta(days=5))
+        self.client.force_login(self.alice)
+        response = self.client.get(reverse("registry:leases"))
+        self.assertEqual([lease.pk for lease in response.context["leases"]], [self.lease.pk])
+
+    def test_foreign_lease_detail_returns_404(self):
+        self.client.force_login(self.bob)
+        response = self.client.get(reverse("registry:lease_detail", args=[self.lease.pk]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_foreign_lease_edit_returns_404(self):
+        self.client.force_login(self.bob)
+        response = self.client.post(
+            reverse("registry:lease_update", args=[self.lease.pk]),
+            {"plot": self.plot.pk, "start_date": timezone.localdate() + timedelta(days=2),
+             "end_date": timezone.localdate() + timedelta(days=5), "rent_amount": "100"},
+        )
+        self.assertEqual(response.status_code, 404)
+        self.lease.refresh_from_db()
+        self.assertEqual(self.lease.status, LeaseStatus.ACTIVE)
+
+    def test_foreign_lease_cancel_returns_404(self):
+        self.client.force_login(self.bob)
+        response = self.client.post(reverse("registry:lease_cancel", args=[self.lease.pk]))
+        self.assertEqual(response.status_code, 404)
+        self.lease.refresh_from_db()
+        self.assertEqual(self.lease.status, LeaseStatus.ACTIVE)
+
+    def test_owner_can_cancel_own_lease(self):
+        self.client.force_login(self.alice)
+        response = self.client.post(reverse("registry:lease_cancel", args=[self.lease.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.lease.refresh_from_db()
+        self.assertEqual(self.lease.status, LeaseStatus.CANCELLED)
+
+    def test_staff_sees_every_lease(self):
+        staff = make_staff(username="manager")
+        self.client.force_login(staff)
+        response = self.client.get(reverse("registry:leases"))
+        self.assertEqual(len(response.context["leases"]), 1)
+
+    def test_user_can_login_with_username_and_password(self):
+        self.assertTrue(self.client.login(username="alice", password=PASSWORD))

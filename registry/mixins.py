@@ -3,9 +3,12 @@
 ``DataMixin`` collects the routine operations of the pages: the page title and
 intro shown in the template and in the browser tab, the pagination size, the
 GET filter form and its validated parameters. ``FormPageMixin`` adds the labels
-of the create/edit pages, so every form view looks the same.
+of the create/edit pages. The access mixins of PR14 restrict the pages by the
+authentication state, the staff flag and the ownership of the records.
 """
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import InvalidPage
 from django.urls import reverse
 
@@ -91,3 +94,30 @@ class FormPageMixin(DataMixin):
         context.setdefault("submit_label", self.submit_label)
         context.setdefault("cancel_url", self.get_cancel_url())
         return context
+
+
+class StaffRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Registry data is edited by staff only: anonymous → login, others → 403."""
+
+    def test_func(self):
+        return self.request.user.is_staff
+
+    def handle_no_permission(self):
+        if self.request.user.is_authenticated:
+            raise PermissionDenied("Изменение реестра доступно только сотрудникам.")
+        return super().handle_no_permission()
+
+
+class OwnerScopeMixin(LoginRequiredMixin):
+    """Leases are visible to their owner; staff sees every record."""
+
+    def get_owner(self):
+        return self.request.user.get_owner()
+
+    def scoped(self, queryset):
+        if self.request.user.is_staff:
+            return queryset
+        owner = self.get_owner()
+        if owner is None:
+            return queryset.none()
+        return queryset.filter(owner=owner)

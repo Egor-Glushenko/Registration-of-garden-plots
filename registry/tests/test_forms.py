@@ -195,7 +195,6 @@ class LeaseFormTests(TestCase):
     def _payload(self, **overrides):
         data = {
             "plot": self.plot.pk,
-            "owner": self.owner.pk,
             "start_date": timezone.localdate() + timedelta(days=2),
             "end_date": timezone.localdate() + timedelta(days=32),
             "rent_amount": "5000",
@@ -203,6 +202,10 @@ class LeaseFormTests(TestCase):
         }
         data.update(overrides)
         return data
+
+    def test_owner_is_not_a_form_field(self):
+        """Since PR14 the tenant is the logged-in user, not a form field."""
+        self.assertNotIn("owner", LeaseForm().fields)
 
     def test_valid_lease(self):
         form = LeaseForm(self._payload())

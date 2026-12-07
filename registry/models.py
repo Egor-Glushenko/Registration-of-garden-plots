@@ -6,6 +6,7 @@ PR7 schema used, now with relations, choices, constraints and managers.
 """
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Count, F, Q
@@ -163,6 +164,14 @@ PaymentManager = models.Manager.from_queryset(PaymentQuerySet)
 class Owner(TimeStampedModel):
     """A gardener registered in the registry."""
 
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        verbose_name="Учётная запись",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="owner_profile",
+    )
     full_name = models.CharField("ФИО", max_length=200)
     phone = models.CharField(
         "Телефон", max_length=40, validators=[validate_phone]
@@ -257,6 +266,9 @@ class Plot(TimeStampedModel):
         ]
         indexes = [
             models.Index(fields=["status", "plot_number"], name="plot_status_idx"),
+        ]
+        permissions = [
+            ("can_release_plot", "Может освобождать участки"),
         ]
 
     def __str__(self):
